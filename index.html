@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Second Brain — место для идей, задач и заметок" />
+    <link rel="icon" href="data:," />
+    <title>Second Brain</title>
+    <link rel="stylesheet" href="styles.css?v=46" />
+<script id="vs" type="x-shader/x-vertex">
+attribute vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
+</script>
+
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+
+uniform vec2  uRes;
+uniform float uTime;
+uniform float uElev;     // угол камеры над плоскостью диска (рад)
+uniform float uFit;      // подгонка кадра под соотношение сторон
+
+// ---------- сцена (единицы: гравитационный радиус GM/c^2, rs = 1) ----------
+const float CAM_DIST = 45.0;
+const float R_IN     = 3.0;     // внутренний радиус диска (ISCO)
+const float R_OUT    = 13.0;    // внешний радиус
+const float TAN_HALF = 0.160;   // fov
+const float SPIN       = 3.2;   // скорость вращения диска (визуал.; больше = быстрее)
+const float SPOT_SPEED = 1.0;   // скорость дрейфа ярких орбитальных пятен
+const float SPOT_GAIN  = 1.6;   // усиление ярких пятен (0 = выключено)
+
+
+float hash31(vec3 p){
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float noise3(vec3 x){
+  vec3 i = floor(x), f = fract(x);
+  f = f*f*(3.0 - 2.0*f);
+  return mix(
+    mix(mix(hash31(i+vec3(0,0,0)), hash31(i+vec3(1,0,0)), f.x),
+        mix(hash31(i+vec3(0,1,0)), hash31(i+vec3(1,1,0)), f.x), f.y),
+    mix(mix(hash31(i+vec3(0,0,1)), hash31(i+vec3(1,0,1)), f.x),
+        mix(hash31(i+vec3(0,1,1)), hash31(i+vec3(1,1,1)), f.x), f.y), f.z);
+}
+
+// шум по кольцам: каждое кольцо вращается со своей кеплеровской скоростью,
+// поэтому пятна выглядят вытянутыми дугами, а не круглыми точками.
+float ringVal(float k, float ang, float delta, float A, float seed){
+  float rk  = (k + 0.5) * delta;
+  float psi = ang + SPIN * pow(rk, -1.5) * uTime;
+  return noise3(vec3(k * 1.37 + seed, cos(psi) * A, sin(psi) * A));
+}
+float ringNoise(float r, float ang, float delta, float A, float seed){
+  float x = r / delta;
+  float k = floor(x);
+  float f = fract(x); f = f*f*(3.0 - 2.0*f);
+  return mix(ringVal(k, ang, delta, A, seed), ringVal(k + 1.0, ang, delta, A, seed), f);
+}
+
+// цвет и прозрачность диска в точке пересечения. rd — нормализованный вектор к камере.
+vec4 shadeDisk(vec3 P, vec3 rd){
+  float r = length(P.xz);
+  if (r < R_IN || r > R_OUT) return vec4(0.0);
+  float ang = atan(P.z, P.x);
+
+  // --- доплер + гравитационное красное смещение ---
+  float beta = sqrt(0.5 / (r - 1.0));
+  vec3  tdir = vec3(P.z, 0.0, -P.x) / r;           // касательный вектор по орбите
+  float gam  = inversesqrt(1.0 - beta*beta);
+  float dop  = 1.0 / (gam * (1.0 + beta * dot(tdir, rd)));
+  float g    = dop * sqrt(1.0 - 1.0 / r);
+
+  // --- текстура: смесь трёх шкал шумовой структуры ---
+  float n1 = ringNoise(r, ang, 0.085, 3.0, 1.0);
+  float n2 = ringNoise(r, ang, 0.210, 2.2, 7.0);
+  float n3 = ringNoise(r, ang, 0.600, 1.6, 13.0);
+  float tex = 0.45*n1 + 0.35*n2 + 0.20*n3;
+  tex = smoothstep(0.25, 0.80, tex);
+
+  // --- базовая яркость ---
+  float rad = pow(R_IN / r, 0.95) * (1.0 - 0.35 * sqrt(R_IN / r)) * 1.7;
+  float I = rad * pow(g, 2.6) * (0.16 + 1.7 * tex);
+
+  // --- горячие пятна: яркие области, бегущие вдоль орбит ---
+  float spots = 0.0;
+  for (int s = 0; s < 5; s++){
+    float fs = float(s);
+    float rs_ = R_IN + 0.9 + fs * 1.9;                       // радиус пятна
+    float a0  = fs * 2.399963;                               // начальный угол (золотой угол)
+    float a   = a0 - SPIN * pow(rs_, -1.5) * uTime * SPOT_SPEED;
+    float da  = atan(sin(ang - a), cos(ang - a));            // угловое расстояние с учётом 2π
+    float dr  = r - rs_;
+    float len = 0.55 / sqrt(rs_);                            // длина дуги пятна
+    spots += exp(-(da*da)/(len*len) - (dr*dr)/(0.16 + 0.03*rs_));
+  }
+  I *= 1.0 + SPOT_GAIN * spots;
+
+  float edgeIn  = smoothstep(R_IN, R_IN + 0.12, r);
+  float edgeOut = 1.0 - smoothstep(R_OUT - 4.0, R_OUT, r);
+  float a = 0.93 * edgeIn * edgeOut;
+  I *= 1.0 + 1.6 * (1.0 - smoothstep(R_IN, R_IN + 1.1, r)) * edgeIn;  // яркий внутренний край
+
+  return vec4(vec3(I), a);
+}
+
+vec3 palette(float I){
+  // violet -> lavender -> white-violet glow
+  vec3 c = 1.0 - exp(-I * vec3(1.25, 0.45, 2.45));
+  c = pow(c, vec3(1.0, 1.35, 0.92));
+  return c;
+}
+
+vec3 trace(vec3 C, vec3 d){
+  float D  = length(C);
+  vec3  e1 = C / D;
+  float a  = dot(d, e1);
+  vec3  pp = d - a * e1;
+  float b  = max(length(pp), 1e-5);
+  vec3  e2 = pp / b;
+
+  float u = 1.0 / D;
+  float v = -u * a / b;            // du/dphi
+  float phi = 0.0;
+
+  vec3  prevP = C;
+  vec3  acc = vec3(0.0);
+  float T = 1.0;
+
+  for (int i = 0; i < 420; i++){
+    float dphi = (u < 0.045) ? 0.06 : 0.032;
+
+    // RK4 для u'' = -u + 1.5 u^2   (нулевая геодезическая, rs = 1)
+    float k1u = v;                         float k1v = -u + 1.5*u*u;
+    float u2 = u + 0.5*dphi*k1u, v2 = v + 0.5*dphi*k1v;
+    float k2u = v2;                        float k2v = -u2 + 1.5*u2*u2;
+    float u3 = u + 0.5*dphi*k2u, v3 = v + 0.5*dphi*k2v;
+    float k3u = v3;                        float k3v = -u3 + 1.5*u3*u3;
+    float u4 = u + dphi*k3u,     v4 = v + dphi*k3v;
+    float k4u = v4;                        float k4v = -u4 + 1.5*u4*u4;
+
+    float un = u + dphi/6.0 * (k1u + 2.0*k2u + 2.0*k3u + k4u);
+    float vn = v + dphi/6.0 * (k1v + 2.0*k2v + 2.0*k3v + k4v);
+    float phin = phi + dphi;
+
+    if (un >= 1.0) break;                                   // луч упал в горизонт
+    float rn = 1.0 / un;
+    vec3 Pn = rn * (cos(phin) * e1 + sin(phin) * e2);
+
+    if (prevP.y * Pn.y < 0.0){                              // пересечение плоскости диска
+      float t  = prevP.y / (prevP.y - Pn.y);
+      float pc = mix(phi, phin, t);
+      float uc = mix(u, un, t);
+      float vc = mix(v, vn, t);
+      float rc = 1.0 / uc;
+      vec3  Pc = rc * (cos(pc) * e1 + sin(pc) * e2);
+      float drdphi = -vc / (uc * uc);
+      vec3  rd = normalize(drdphi * (cos(pc)*e1 + sin(pc)*e2) + rc * (-sin(pc)*e1 + cos(pc)*e2));
+
+      vec4 s = shadeDisk(Pc, rd);
+      if (s.a > 0.0){
+        acc += T * s.a * palette(s.r);
+        T   *= (1.0 - s.a);
+        if (T < 0.02) break;
+      }
+    }
+
+    if (vn < 0.0 && un < 0.75 / R_OUT) break;               // улетел далеко
+    u = un; v = vn; phi = phin; prevP = Pn;
+  }
+  return acc;
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / (0.5 * uRes.y);
+  uv *= uFit;
+
+  float ce = cos(uElev), se = sin(uElev);
+  vec3 C   = CAM_DIST * vec3(0.0, se, ce);
+  vec3 fwd = -C / CAM_DIST;
+  vec3 right = vec3(1.0, 0.0, 0.0);
+  vec3 up  = vec3(0.0, ce, -se);
+  vec3 d   = normalize(fwd + (uv.x * right + uv.y * up) * TAN_HALF);
+
+  vec3 col = trace(C, d);
+  col = pow(col, vec3(0.95));
+
+  // лёгкий шум, чтобы скрыть banding
+  float gr = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  col += (gr - 0.5) / 255.0;
+
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="app" id="app">
+        <aside class="sidebar">
+          <div class="sidebar-head">
+            <h2>Меню</h2>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </div>
+
+          <div class="search">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.7" y2="16.7"/></svg>
+            <input id="searchInput" type="search" placeholder="Поиск по задачам" aria-label="Поиск по задачам" />
+          </div>
+
+          <div class="section-title">Разделы</div>
+          <nav class="nav" role="tablist" aria-label="Разделы">
+            <button class="nav-item tab is-active" role="tab" aria-selected="true" aria-controls="panel-tasks" data-tab="tasks" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><polyline points="3 6 4.5 7.5 7 5"/><polyline points="3 12 4.5 13.5 7 11"/><polyline points="3 18 4.5 19.5 7 17"/></svg><span>Задачи</span><span class="count" id="activeCount" hidden>0</span>
+            </button>
+            <button class="nav-item tab" role="tab" aria-selected="false" aria-controls="panel-calendar" data-tab="calendar" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg><span>Календарь</span>
+            </button>
+            <button class="nav-item tab" role="tab" aria-selected="false" aria-controls="panel-ideas" data-tab="ideas" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a7 7 0 0 0-4 12.7V18h8v-2.3A7 7 0 0 0 12 3Z"/></svg><span>Идеи</span>
+            </button>
+            <button class="nav-item tab" role="tab" aria-selected="false" aria-controls="panel-notes" data-tab="notes" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg><span>Заметки</span>
+            </button>
+            <button class="nav-item tab" role="tab" aria-selected="false" aria-controls="panel-goals" data-tab="goals" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg><span>Цели</span>
+            </button>
+            <button class="nav-item tab" role="tab" aria-selected="false" aria-controls="panel-gargantua" data-tab="gargantua" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="5"/><path d="M3 12c3-3 15-3 18 0"/></svg><span>Гаргантюа</span>
+            </button>
+          </nav>
+
+          <div class="divider"></div>
+
+          <div class="section-title">Списки</div>
+          <nav class="nav folder-nav" id="folderNav" aria-label="Списки задач"></nav>
+
+          <details class="folder-creator" id="folderCreator">
+            <summary class="nav-item add-list">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Добавить список</span>
+            </summary>
+            <form id="folderForm" autocomplete="off">
+              <input id="folderInput" type="text" maxlength="48" placeholder="Название списка" aria-label="Название нового списка" />
+              <button type="submit">Создать</button>
+            </form>
+          </details>
+
+          <div class="sidebar-footer">
+            <button class="clear-done" id="clearDone" type="button">Удалить выполненные</button>
+            <span>Задачи хранятся локально</span>
+          </div>
+        </aside>
+
+        <main class="main">
+          <div class="main-head">
+            <h1 id="sectionTitle">Задачи</h1>
+            <span class="badge-count" id="sectionBadge">0</span>
+            <span class="main-date" id="headerDate"></span>
+          </div>
+
+          <section class="panel" id="panel-goals" role="tabpanel" data-panel="goals" hidden>
+            <div id="quarterBlocks"></div>
+
+            <div class="common-goals">
+              <h3 class="common-goals-title">Общие цели</h3>
+              <form class="add-task idea-form" id="commonGoalForm" autocomplete="off">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+                <input class="add-task-input" id="commonGoalInput" type="text" maxlength="280" placeholder="Записать общую цель..." aria-label="Общая цель" />
+                <button class="add-task-button" type="submit" aria-label="Добавить общую цель">+</button>
+              </form>
+              <div class="simple-list goals-list" id="commonGoalList"></div>
+              <p class="folder-empty" id="emptyCommonGoals" hidden>Общих целей пока нет.</p>
+            </div>
+          </section>
+
+          <section class="panel" id="panel-gargantua" role="tabpanel" data-panel="gargantua" hidden>
+            <section class="cosmos" aria-label="Чёрная дыра и заметки">
+              <div id="bh-wrap">
+                <canvas id="bh"></canvas>
+                <div id="bh-notes"></div>
+                <div class="bh-controls">
+                  <button id="bh-notes-toggle" class="bh-control" type="button" aria-label="Скрыть текст" title="Скрыть текст" aria-pressed="false" data-notes-hidden="false">
+                    <svg class="icon-notes-on" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <svg class="icon-notes-off" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 3l18 18" />
+                      <path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-2.2 2.7" />
+                      <path d="M6.2 8.2A17 17 0 0 0 2 12s3.6 6 10 6a10.6 10.6 0 0 0 3.2-.5" />
+                      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                    </svg>
+                  </button>
+                  <button id="bh-fullscreen" class="bh-control" type="button" aria-label="На весь экран" title="На весь экран">
+                    <svg class="icon-expand" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+                    </svg>
+                    <svg class="icon-compress" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5" />
+                    </svg>
+                  </button>
+                </div>
+                <div id="bh-fallback">WebGL недоступен в этом браузере.</div>
+              </div>
+            </section>
+          </section>
+
+          <section class="panel is-active" id="panel-tasks" role="tabpanel" data-panel="tasks">
+            <form class="add-task" id="quickTaskForm" autocomplete="off">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <input class="add-task-input" id="quickTaskInput" type="text" maxlength="240" placeholder="Добавить задачу..." aria-label="Новая задача" />
+              <input class="add-task-date" id="quickTaskDate" type="date" aria-label="Дата задачи" title="Дата задачи (необязательно)" />
+              <button class="add-task-button" type="submit" aria-label="Добавить задачу">+</button>
+            </form>
+            <ul class="tasks" id="taskList"></ul>
+            <p class="folder-empty" id="emptyTasks" hidden>Здесь пока нет задач.</p>
+          </section>
+
+          <section class="panel" id="panel-calendar" role="tabpanel" data-panel="calendar" hidden>
+            <section class="calendar-card" aria-labelledby="calendarTitle">
+              <div class="calendar-toolbar">
+                <h2 id="calendarTitle">Календарь</h2>
+                <div class="calendar-nav">
+                  <button id="calendarPrev" type="button" aria-label="Предыдущий месяц">‹</button>
+                  <button id="calendarToday" type="button">Сегодня</button>
+                  <button id="calendarNext" type="button" aria-label="Следующий месяц">›</button>
+                </div>
+              </div>
+              <div class="calendar-grid" id="calendarGrid"></div>
+            </section>
+          </section>
+
+          <section class="panel" id="panel-ideas" role="tabpanel" data-panel="ideas" hidden>
+            <form class="add-task idea-form" id="ideaForm" autocomplete="off">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a7 7 0 0 0-4 12.7V18h8v-2.3A7 7 0 0 0 12 3Z"/></svg>
+              <input class="add-task-input" id="ideaInput" type="text" maxlength="280" placeholder="Записать идею..." aria-label="Новая идея" />
+              <button class="add-task-button" type="submit" aria-label="Добавить идею">+</button>
+            </form>
+            <ul class="simple-list" id="ideaList"></ul>
+            <p class="folder-empty" id="emptyIdeas" hidden>Идей пока нет.</p>
+          </section>
+
+          <section class="panel" id="panel-notes" role="tabpanel" data-panel="notes" hidden>
+            <form class="note-form" id="noteForm" autocomplete="off">
+              <input class="field" id="noteTitle" type="text" maxlength="140" placeholder="Заголовок заметки" aria-label="Заголовок заметки" required />
+              <textarea class="field note-textarea" id="noteBody" placeholder="Содержание заметки" aria-label="Содержание заметки" rows="3"></textarea>
+              <button class="btn primary note-submit" type="submit">Сохранить заметку</button>
+            </form>
+            <div class="notes-list" id="noteList"></div>
+            <p class="folder-empty" id="emptyNotes" hidden>Здесь нет заметок.</p>
+          </section>
+        </main>
+
+        <aside class="details" id="taskDetails" aria-hidden="true" aria-label="Детали задачи">
+          <div class="details-head">
+            <h3>Задача:</h3>
+            <button class="close" id="detailsClose" type="button" title="Закрыть" aria-label="Закрыть панель задачи">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <input class="field" id="detailsTitle" type="text" maxlength="240" required />
+          <textarea class="field" id="detailsDescription" placeholder="Описание"></textarea>
+
+          <div class="row">
+            <span class="label">Список</span>
+            <select id="detailsFolder"></select>
+          </div>
+          <div class="row">
+            <span class="label">Дата</span>
+            <input class="date-field" id="detailsDate" type="date" aria-label="Дата задачи" />
+          </div>
+
+          <h3 class="sub">Подзадачи:</h3>
+          <label class="add-sub">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <input id="subtaskInput" type="text" maxlength="240" placeholder="Добавить подзадачу" aria-label="Новая подзадача" />
+          </label>
+          <div class="subtasks" id="subtaskList"></div>
+
+          <div class="actions">
+            <button class="btn" id="detailsDelete" type="button">Удалить задачу</button>
+            <button class="btn primary" id="detailsSave" type="button">Сохранить</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <script src="black-hole.js?v=46" defer></script>
+    <script src="app.js?v=46" defer></script>
+  </body>
+</html>
