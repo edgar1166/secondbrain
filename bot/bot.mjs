@@ -1,4 +1,4 @@
-﻿import fs from 'fs';
+import fs from 'fs';
 import path from 'path';
 import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
@@ -162,16 +162,9 @@ async function poll() {
   console.log('Telegram task bot started. Waiting for messages...');
   console.log(`Data file: ${DATA_FILE}`);
   let offset = 0;
-  // drop pending updates on first start to avoid replaying old messages
-  try {
-    const updates = await api('getUpdates', { timeout: 0, offset: -1 });
-    if (Array.isArray(updates) && updates.length) {
-      offset = updates[updates.length - 1].update_id + 1;
-      console.log(`Skipped pending updates, starting from offset ${offset}`);
-    }
-  } catch (e) {
-    console.warn('Could not clear pending updates:', e.message);
-  }
+  // Don't skip pending updates: messages sent while bot was offline will be processed on next start.
+  // Duplicate protection in handleMessage prevents re-adding the same last task.
+  console.log('Ready (pending messages will be processed).');
 
   while (true) {
     try {
