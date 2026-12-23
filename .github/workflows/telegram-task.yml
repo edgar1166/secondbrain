@@ -1,0 +1,75 @@
+﻿name: Sync Telegram tasks
+on:
+  repository_dispatch:
+    types: [telegram_task]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  add-task:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Append task to data/tasks.json
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+        run: |
+          python - <<'PY'
+          import json, os, re, uuid, datetime
+          payload_raw = os.environ.get('PAYLOAD','{}')
+          try:
+              payload = json.loads(payload_raw) if payload_raw else {}
+          except Exception:
+              payload = {}
+          text = str(payload.get('text','')).strip()
+          if not text:
+              # allow manual dispatch with no-op
+              print('No text in payload; nothing to do.')
+              raise SystemExit(0)
+          path = 'data/tasks.json'
+          try:
+              with open(path, 'r', encoding='utf-8') as f:
+                  data = json.load(f)
+          except Exception:
+              data = {'tasks': []}
+          tasks = data.get('tasks') if isinstance(data, dict) else data
+          if not isinstance(tasks, list):
+              tasks = []
+          def slug(s):
+              s = s.lower().strip()
+              s = re.sub(r'[^a-z0-9а-яё_-]+', '-', s, flags=re.I)
+              s = re.sub(r'-{2,}', '-', s).strip('-')
+              return s[:40] or 'task'
+          now = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + 'Z'
+          task = {
+              'id': f"tg-{int(datetime.datetime.utcnow().timestamp())}-{uuid.uuid4().hex[:6]}-{slug(text)}",
+              'text': text,
+              'done': False,
+              'createdAt': now,
+              'source': 'telegram'
+          }
+          # avoid exact duplicate last entry
+          if not (tasks and str(tasks[-1].get('text','')).strip() == text):
+              tasks.append(task)
+          out = {'tasks': tasks}
+          os.makedirs(os.path.dirname(path), exist_ok=True)
+          with open(path, 'w', encoding='utf-8') as f:
+              json.dump(out, f, ensure_ascii=False, indent=2)
+              f.write('\n')
+          print('Added:', text)
+          PY
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "telegram-bot"
+          git config user.email "telegram-bot@users.noreply.github.com"
+          git add data/tasks.json
+          git commit -m "Add task from Telegram"
+          git push

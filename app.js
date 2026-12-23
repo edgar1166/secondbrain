@@ -1,4 +1,4 @@
-const STORAGE_KEY = "second-brain-v2";
+﻿const STORAGE_KEY = "second-brain-v2";
 const LEGACY_KEY = "second-brain-tasks";
 
 const PALETTE = [
@@ -10,15 +10,15 @@ const PALETTE = [
   { name: "mint", color: "#54b894" },
 ];
 
-const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const WEEKDAYS = ["ÐŸÐ½", "Ð’Ñ‚", "Ð¡Ñ€", "Ð§Ñ‚", "ÐŸÑ‚", "Ð¡Ð±", "Ð’Ñ"];
 
 const SECTION_LABELS = {
-  tasks: "Задачи",
-  calendar: "Календарь",
-  ideas: "Идеи",
-  notes: "Заметки",
-  goals: "Цели",
-  gargantua: "Гаргантюа",
+  tasks: "Ð—Ð°Ð´Ð°Ñ‡Ð¸",
+  calendar: "ÐšÐ°Ð»ÐµÐ½Ð´Ð°Ñ€ÑŒ",
+  ideas: "Ð˜Ð´ÐµÐ¸",
+  notes: "Ð—Ð°Ð¼ÐµÑ‚ÐºÐ¸",
+  goals: "Ð¦ÐµÐ»Ð¸",
+  gargantua: "Ð“Ð°Ñ€Ð³Ð°Ð½Ñ‚ÑŽÐ°",
 };
 
 const elements = {
@@ -75,10 +75,10 @@ const elements = {
 };
 
 const QUARTERS = [
-  { id: 1, label: "I квартал", range: "1 января — 31 марта" },
-  { id: 2, label: "II квартал", range: "1 апреля — 30 июня" },
-  { id: 3, label: "III квартал", range: "1 июля — 30 сентября" },
-  { id: 4, label: "IV квартал", range: "1 октября — 31 декабря" },
+  { id: 1, label: "I ÐºÐ²Ð°Ñ€Ñ‚Ð°Ð»", range: "1 ÑÐ½Ð²Ð°Ñ€Ñ â€” 31 Ð¼Ð°Ñ€Ñ‚Ð°" },
+  { id: 2, label: "II ÐºÐ²Ð°Ñ€Ñ‚Ð°Ð»", range: "1 Ð°Ð¿Ñ€ÐµÐ»Ñ â€” 30 Ð¸ÑŽÐ½Ñ" },
+  { id: 3, label: "III ÐºÐ²Ð°Ñ€Ñ‚Ð°Ð»", range: "1 Ð¸ÑŽÐ»Ñ â€” 30 ÑÐµÐ½Ñ‚ÑÐ±Ñ€Ñ" },
+  { id: 4, label: "IV ÐºÐ²Ð°Ñ€Ñ‚Ð°Ð»", range: "1 Ð¾ÐºÑ‚ÑÐ±Ñ€Ñ â€” 31 Ð´ÐµÐºÐ°Ð±Ñ€Ñ" },
 ];
 
 let state = loadState();
@@ -189,7 +189,7 @@ function loadState() {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.folders) && Array.isArray(parsed.tasks)) {
         return {
-          folders: parsed.folders.length ? parsed.folders : [makeFolder("Общее")],
+          folders: parsed.folders.length ? parsed.folders : [makeFolder("ÐžÐ±Ñ‰ÐµÐµ")],
           tasks: parsed.tasks.map(normalizeTask),
           ideas: Array.isArray(parsed.ideas) ? parsed.ideas.map(normalizeIdea) : [],
           goals: Array.isArray(parsed.goals) ? parsed.goals.map(normalizeGoal) : [],
@@ -202,7 +202,7 @@ function loadState() {
     if (legacy) {
       const oldTasks = JSON.parse(legacy);
       if (Array.isArray(oldTasks)) {
-        const folder = makeFolder("Общее");
+        const folder = makeFolder("ÐžÐ±Ñ‰ÐµÐµ");
         localStorage.removeItem(LEGACY_KEY);
         return {
           folders: [folder],
@@ -214,10 +214,10 @@ function loadState() {
       }
     }
   } catch {
-    // Битые данные не ломают приложение — начнём с чистого состояния.
+    // Ð‘Ð¸Ñ‚Ñ‹Ðµ Ð´Ð°Ð½Ð½Ñ‹Ðµ Ð½Ðµ Ð»Ð¾Ð¼Ð°ÑŽÑ‚ Ð¿Ñ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ðµ â€” Ð½Ð°Ñ‡Ð½Ñ‘Ð¼ Ñ Ñ‡Ð¸ÑÑ‚Ð¾Ð³Ð¾ ÑÐ¾ÑÑ‚Ð¾ÑÐ½Ð¸Ñ.
   }
 
-  return { folders: [makeFolder("Общее")], tasks: [], ideas: [], goals: [], notes: [] };
+  return { folders: [makeFolder("ÐžÐ±Ñ‰ÐµÐµ")], tasks: [], ideas: [], goals: [], notes: [] };
 }
 
 function saveState() {
@@ -233,7 +233,7 @@ function paletteFor(folder) {
 }
 
 function folderName(task) {
-  return state.folders.find((folder) => folder.id === task.folderId)?.name || "Без списка";
+  return state.folders.find((folder) => folder.id === task.folderId)?.name || "Ð‘ÐµÐ· ÑÐ¿Ð¸ÑÐºÐ°";
 }
 
 
@@ -295,7 +295,7 @@ function renderFolderNav() {
             <span class="count">${count}</span>
           </button>
           <button class="folder-remove" type="button" data-action="delete-folder"
-            data-folder-id="${folder.id}" aria-label="Удалить список «${escapeHtml(folder.name)}»">×</button>
+            data-folder-id="${folder.id}" aria-label="Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ ÑÐ¿Ð¸ÑÐ¾Ðº Â«${escapeHtml(folder.name)}Â»">Ã—</button>
         </div>`;
     })
     .join("");
@@ -315,7 +315,7 @@ function taskHtml(task) {
 
   if (task.subtasks.length) {
     meta.push(`
-      <span><span class="pill">${doneSubtasks}</span>${doneSubtasks} из ${task.subtasks.length} подзадач</span>`);
+      <span><span class="pill">${doneSubtasks}</span>${doneSubtasks} Ð¸Ð· ${task.subtasks.length} Ð¿Ð¾Ð´Ð·Ð°Ð´Ð°Ñ‡</span>`);
   }
 
   meta.push(`
@@ -329,7 +329,7 @@ function taskHtml(task) {
       data-task-id="${task.id}">
       <div class="task-row">
         <input type="checkbox" class="cb" data-action="toggle-task" data-task-id="${task.id}"
-          ${task.done ? "checked" : ""} aria-label="Отметить задачу «${escapeHtml(task.text)}»" />
+          ${task.done ? "checked" : ""} aria-label="ÐžÑ‚Ð¼ÐµÑ‚Ð¸Ñ‚ÑŒ Ð·Ð°Ð´Ð°Ñ‡Ñƒ Â«${escapeHtml(task.text)}Â»" />
         <span class="title">${escapeHtml(task.text)}</span>
         <svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
       </div>
@@ -385,7 +385,7 @@ function renderCalendar() {
   const grouped = tasksGroupedByDate();
 
   const formatter = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" });
-  const title = formatter.format(calendarCursor).replace(/\s*г\.?\s*$/, "");
+  const title = formatter.format(calendarCursor).replace(/\s*Ð³\.?\s*$/, "");
   elements.calendarTitle.textContent = title.charAt(0).toUpperCase() + title.slice(1);
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -411,7 +411,7 @@ function renderCalendar() {
       )
       .join("");
     const more =
-      dayTasks.length > 3 ? `<span class="day-more">+ ещё ${dayTasks.length - 3}</span>` : "";
+      dayTasks.length > 3 ? `<span class="day-more">+ ÐµÑ‰Ñ‘ ${dayTasks.length - 3}</span>` : "";
 
     html += `
       <div class="day-card ${isToday ? "is-today" : ""}" aria-label="${day} ${WEEKDAYS[weekdayIndex]}">
@@ -420,7 +420,7 @@ function renderCalendar() {
           <span class="day-number">${day}</span>
         </div>
         <div class="day-tasks">${chips}${more}</div>
-        <span class="day-tag">${isToday ? "Сегодня" : ""}</span>
+        <span class="day-tag">${isToday ? "Ð¡ÐµÐ³Ð¾Ð´Ð½Ñ" : ""}</span>
       </div>`;
   }
 
@@ -434,7 +434,7 @@ function renderIdeas() {
         <li class="simple-item">
           <span class="simple-text">${escapeHtml(idea.text)}</span>
           <button class="folder-remove simple-remove" type="button" data-action="delete-idea"
-            data-idea-id="${idea.id}" aria-label="Удалить идею">×</button>
+            data-idea-id="${idea.id}" aria-label="Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ Ð¸Ð´ÐµÑŽ">Ã—</button>
         </li>`
     )
     .join("");
@@ -454,11 +454,11 @@ function buildQuarterBlocks() {
           <span class="quarter-count"></span>
         </div>
         <form class="add-task idea-form quarter-goal-form" data-quarter="${quarter.id}" autocomplete="off">
-          <input class="add-task-input quarter-goal-input" type="text" maxlength="280" placeholder="Записать цель..." aria-label="Новая цель в ${escapeHtml(quarter.label)}" />
-          <button class="add-task-button" type="submit" aria-label="Добавить цель в ${escapeHtml(quarter.label)}">+</button>
+          <input class="add-task-input quarter-goal-input" type="text" maxlength="280" placeholder="Ð—Ð°Ð¿Ð¸ÑÐ°Ñ‚ÑŒ Ñ†ÐµÐ»ÑŒ..." aria-label="ÐÐ¾Ð²Ð°Ñ Ñ†ÐµÐ»ÑŒ Ð² ${escapeHtml(quarter.label)}" />
+          <button class="add-task-button" type="submit" aria-label="Ð”Ð¾Ð±Ð°Ð²Ð¸Ñ‚ÑŒ Ñ†ÐµÐ»ÑŒ Ð² ${escapeHtml(quarter.label)}">+</button>
         </form>
         <div class="simple-list goals-list quarter-goal-list" data-quarter="${quarter.id}"></div>
-        <p class="folder-empty quarter-empty" data-quarter="${quarter.id}" hidden>Целей пока нет.</p>
+        <p class="folder-empty quarter-empty" data-quarter="${quarter.id}" hidden>Ð¦ÐµÐ»ÐµÐ¹ Ð¿Ð¾ÐºÐ° Ð½ÐµÑ‚.</p>
       </section>`
   ).join("");
   elements.quarterBlocks.querySelectorAll(".quarter-goal-list").forEach((container) => bindGoalList(container, false));
@@ -483,15 +483,15 @@ function renderQuarters() {
 
 function renderGoalSubtasks(goal) {
   if (!goal.subtasks.length) {
-    return '<p class="goal-subtasks-empty">Подзадач пока нет.</p>';
+    return '<p class="goal-subtasks-empty">ÐŸÐ¾Ð´Ð·Ð°Ð´Ð°Ñ‡ Ð¿Ð¾ÐºÐ° Ð½ÐµÑ‚.</p>';
   }
   return goal.subtasks
     .map(
       (subtask) => `
         <div class="subtask goal-subtask ${subtask.done ? "is-done" : ""}" data-goal-id="${goal.id}" data-subtask-id="${subtask.id}">
-          <input type="checkbox" class="cb" ${subtask.done ? "checked" : ""} aria-label="Отметить подзадачу «${escapeHtml(subtask.text)}»" />
+          <input type="checkbox" class="cb" ${subtask.done ? "checked" : ""} aria-label="ÐžÑ‚Ð¼ÐµÑ‚Ð¸Ñ‚ÑŒ Ð¿Ð¾Ð´Ð·Ð°Ð´Ð°Ñ‡Ñƒ Â«${escapeHtml(subtask.text)}Â»" />
           <span>${escapeHtml(subtask.text)}</span>
-          <button class="subtask-delete" type="button" data-action="delete-goal-subtask" aria-label="Удалить подзадачу">×</button>
+          <button class="subtask-delete" type="button" data-action="delete-goal-subtask" aria-label="Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ Ð¿Ð¾Ð´Ð·Ð°Ð´Ð°Ñ‡Ñƒ">Ã—</button>
         </div>`
     )
     .join("");
@@ -504,8 +504,8 @@ function renderGoalItem(goal, withSubtasks = true) {
         ${renderGoalSubtasks(goal)}
       </div>
       <form class="goal-subtask-form" data-goal-id="${goal.id}" autocomplete="off">
-        <input class="field goal-subtask-input" type="text" maxlength="240" placeholder="Добавить подзадачу" aria-label="Добавить подзадачу" />
-        <button class="add-task-button" type="submit" aria-label="Добавить подзадачу">+</button>
+        <input class="field goal-subtask-input" type="text" maxlength="240" placeholder="Ð”Ð¾Ð±Ð°Ð²Ð¸Ñ‚ÑŒ Ð¿Ð¾Ð´Ð·Ð°Ð´Ð°Ñ‡Ñƒ" aria-label="Ð”Ð¾Ð±Ð°Ð²Ð¸Ñ‚ÑŒ Ð¿Ð¾Ð´Ð·Ð°Ð´Ð°Ñ‡Ñƒ" />
+        <button class="add-task-button" type="submit" aria-label="Ð”Ð¾Ð±Ð°Ð²Ð¸Ñ‚ÑŒ Ð¿Ð¾Ð´Ð·Ð°Ð´Ð°Ñ‡Ñƒ">+</button>
       </form>`
     : "";
   return `
@@ -513,7 +513,7 @@ function renderGoalItem(goal, withSubtasks = true) {
       <div class="goal-item-head">
         <span class="simple-text">${escapeHtml(goal.text)}</span>
         <button class="folder-remove simple-remove" type="button" data-action="delete-goal"
-          data-goal-id="${goal.id}" aria-label="Удалить цель">×</button>
+          data-goal-id="${goal.id}" aria-label="Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ Ñ†ÐµÐ»ÑŒ">Ã—</button>
       </div>
       ${subtasks}
     </div>`;
@@ -540,13 +540,72 @@ function renderNotes() {
           <div class="note-card-head">
             <h3 class="note-title">${escapeHtml(note.title)}</h3>
             <button class="folder-remove simple-remove" type="button" data-action="delete-note"
-              data-note-id="${note.id}" aria-label="Удалить заметку">×</button>
+              data-note-id="${note.id}" aria-label="Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ Ð·Ð°Ð¼ÐµÑ‚ÐºÑƒ">Ã—</button>
           </div>
           ${note.body ? `<p class="note-body">${escapeHtml(note.body)}</p>` : ""}
         </article>`
     )
     .join("");
   elements.emptyNotes.hidden = state.notes.length > 0;
+}
+
+const REMOTE_TASKS_URL = "data/tasks.json";
+let remoteTasksSignature = "";
+
+function normalizeRemoteTask(task) {
+  const text = String(task?.text || "").trim();
+  if (!text) return null;
+  const fallbackFolder = state.folders[0]?.id || makeFolder("Общее").id;
+  if (!state.folders.some((f) => f.id === fallbackFolder)) {
+    state.folders.unshift({ id: fallbackFolder, name: "Общее", color: PALETTE[0].name, createdAt: new Date().toISOString() });
+  }
+  return normalizeTask({
+    id: task.id || makeId("task"),
+    folderId: task.folderId && state.folders.some((f) => f.id === task.folderId) ? task.folderId : fallbackFolder,
+    text,
+    description: task.description || "",
+    date: normalizeDate(task.date || task.due || ""),
+    done: Boolean(task.done),
+    createdAt: task.createdAt || new Date().toISOString(),
+    subtasks: Array.isArray(task.subtasks) ? task.subtasks : [],
+  });
+}
+
+function mergeRemoteTasks(remoteTasks) {
+  if (!Array.isArray(remoteTasks)) return false;
+  const byId = new Map(state.tasks.map((t) => [t.id, t]));
+  let changed = false;
+  for (const raw of remoteTasks) {
+    const task = normalizeRemoteTask(raw);
+    if (!task) continue;
+    if (!byId.has(task.id)) {
+      state.tasks.push(task);
+      byId.set(task.id, task);
+      changed = true;
+    }
+  }
+  if (changed) {
+    state.tasks.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    saveState();
+  }
+  return changed;
+}
+
+async function syncRemoteTasks() {
+  try {
+    const res = await fetch(`${REMOTE_TASKS_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const payload = await res.json();
+    const list = Array.isArray(payload) ? payload : payload.tasks;
+    if (!Array.isArray(list)) return;
+    const sig = JSON.stringify(list.map((t) => t?.id || t));
+    if (sig === remoteTasksSignature) return;
+    remoteTasksSignature = sig;
+    const changed = mergeRemoteTasks(list);
+    if (changed) refreshAllViews();
+  } catch {
+    // remote sync is optional
+  }
 }
 
 function refreshAllViews() {
@@ -571,7 +630,7 @@ function populateDetailsFolder(selectedId) {
 
 function renderSubtasks(task) {
   if (!task.subtasks.length) {
-    elements.subtaskList.innerHTML = '<p class="folder-empty">Подзадач пока нет.</p>';
+    elements.subtaskList.innerHTML = '<p class="folder-empty">ÐŸÐ¾Ð´Ð·Ð°Ð´Ð°Ñ‡ Ð¿Ð¾ÐºÐ° Ð½ÐµÑ‚.</p>';
     return;
   }
 
@@ -580,10 +639,10 @@ function renderSubtasks(task) {
       (subtask) => `
         <div class="subtask ${subtask.done ? "is-done" : ""}" data-subtask-id="${subtask.id}">
           <input type="checkbox" class="cb" ${subtask.done ? "checked" : ""}
-            aria-label="Отметить подзадачу «${escapeHtml(subtask.text)}»" />
+            aria-label="ÐžÑ‚Ð¼ÐµÑ‚Ð¸Ñ‚ÑŒ Ð¿Ð¾Ð´Ð·Ð°Ð´Ð°Ñ‡Ñƒ Â«${escapeHtml(subtask.text)}Â»" />
           <span>${escapeHtml(subtask.text)}</span>
           <button class="subtask-delete" type="button" data-action="delete-subtask"
-            data-subtask-id="${subtask.id}" aria-label="Удалить подзадачу">×</button>
+            data-subtask-id="${subtask.id}" aria-label="Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ Ð¿Ð¾Ð´Ð·Ð°Ð´Ð°Ñ‡Ñƒ">Ã—</button>
         </div>`
     )
     .join("");
@@ -689,12 +748,12 @@ elements.folderNav.addEventListener("click", (event) => {
     const folder = state.folders.find((item) => item.id === folderId);
     if (!folder) return;
     if (state.folders.length === 1) {
-      alert("Нельзя удалить последний список.");
+      alert("ÐÐµÐ»ÑŒÐ·Ñ ÑƒÐ´Ð°Ð»Ð¸Ñ‚ÑŒ Ð¿Ð¾ÑÐ»ÐµÐ´Ð½Ð¸Ð¹ ÑÐ¿Ð¸ÑÐ¾Ðº.");
       return;
     }
     const count = state.tasks.filter((task) => task.folderId === folderId).length;
-    const warning = count ? ` и ${count} задач(и) в ней` : "";
-    if (!confirm(`Удалить список «${folder.name}»${warning}?`)) return;
+    const warning = count ? ` Ð¸ ${count} Ð·Ð°Ð´Ð°Ñ‡(Ð¸) Ð² Ð½ÐµÐ¹` : "";
+    if (!confirm(`Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ ÑÐ¿Ð¸ÑÐ¾Ðº Â«${folder.name}Â»${warning}?`)) return;
 
     state.folders = state.folders.filter((item) => item.id !== folderId);
     state.tasks = state.tasks.filter((task) => task.folderId !== folderId);
@@ -965,7 +1024,7 @@ elements.detailsSave.addEventListener("click", () => {
 
 elements.detailsDelete.addEventListener("click", () => {
   const task = activeTask();
-  if (!task || !confirm(`Удалить задачу «${task.text}»?`)) return;
+  if (!task || !confirm(`Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ Ð·Ð°Ð´Ð°Ñ‡Ñƒ Â«${task.text}Â»?`)) return;
 
   state.tasks = state.tasks.filter((item) => item.id !== task.id);
   saveState();
@@ -1053,7 +1112,7 @@ if (elements.cosmos && elements.fullscreenButton) {
 
   function syncFullscreenButton() {
     const active = Boolean(currentFullscreen());
-    const label = active ? "Выйти из полного экрана" : "На весь экран";
+    const label = active ? "Ð’Ñ‹Ð¹Ñ‚Ð¸ Ð¸Ð· Ð¿Ð¾Ð»Ð½Ð¾Ð³Ð¾ ÑÐºÑ€Ð°Ð½Ð°" : "ÐÐ° Ð²ÐµÑÑŒ ÑÐºÑ€Ð°Ð½";
     button.dataset.fullscreen = String(active);
     button.setAttribute("aria-label", label);
     button.title = label;
@@ -1070,7 +1129,7 @@ if (elements.notesToggle) {
 
   function syncNotesButton(visible) {
     const hidden = !visible;
-    const label = hidden ? "Показать текст" : "Скрыть текст";
+    const label = hidden ? "ÐŸÐ¾ÐºÐ°Ð·Ð°Ñ‚ÑŒ Ñ‚ÐµÐºÑÑ‚" : "Ð¡ÐºÑ€Ñ‹Ñ‚ÑŒ Ñ‚ÐµÐºÑÑ‚";
     button.dataset.notesHidden = String(hidden);
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-pressed", String(hidden));
@@ -1085,3 +1144,8 @@ if (elements.notesToggle) {
 }
 
 refreshAllViews();
+syncRemoteTasks();
+setInterval(syncRemoteTasks, 15000);
+window.addEventListener("focus", syncRemoteTasks);
+
+
